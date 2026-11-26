@@ -69,6 +69,8 @@ void pollqueue_unref(struct pollqueue **const ppq);
 // before returning. *ppq is not set to NULL until after the polltask thread
 // has terminated so it is safe for use by any remaining polltasks (e.g. for
 // creating other tasks that need to complete before finishing.)
+//
+// Must not be called from a polltask
 void pollqueue_finish(struct pollqueue **const ppq);
 
 // As pollqueue_finish but with timeout

@@ -634,6 +634,8 @@ pollqueue_finish_timeout(struct pollqueue **const ppq, int timeout_ms)
     if (!pq)
         return 0;
 
+    assert(!am_in_thread(pq));
+
     ft.timed_out = false;
     ft.timeout_ms = timeout_ms;
     ft.pq = pq;
