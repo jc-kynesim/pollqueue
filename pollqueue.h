@@ -33,9 +33,6 @@ struct polltask *polltask_new_timer(struct pollqueue *const pq,
 // Callback may occur whilst this is in progress but will not occur
 // once it is done. (*ppt is nulled only once the callback can not occur)
 // May be called in a polltask callback
-// If called from outside the polltask thread and this causes the pollqueue
-// to be deleted then it will wait for the polltask thread to terminate
-// before returning.
 void polltask_delete(struct polltask **const ppt);
 
 // Queue a polltask
