@@ -166,6 +166,12 @@ static void pollqueue_rem_task(struct pollqueue *const pq, struct polltask *cons
     pt->prev = NULL;
 }
 
+// Is pt currently linked into pq's list? Call with lock held.
+static bool polltask_is_queued(const struct pollqueue *const pq, const struct polltask *const pt)
+{
+    return pt->prev != NULL || pq->head == pt;
+}
+
 static void polltask_free(struct polltask * const pt)
 {
     free(pt);
@@ -402,11 +408,18 @@ static void *poll_thread(void *v)
                 pt->fn(pt->v, r);
 
                 pthread_mutex_lock(&pq->lock);
-                if (pt->state == POLLTASK_Q_KILL)
+                if (pt->state == POLLTASK_Q_KILL) {
+                    // May have been requeued by the callback before the kill
+                    if (polltask_is_queued(pq, pt))
+                        pollqueue_rem_task(pq, pt);
                     polltask_dead(pt);
+                }
                 else if (pt->state == POLLTASK_RUN_KILL ||
-                    (pt->flags & POLLTASK_FLAG_ONCE) != 0)
+                    (pt->flags & POLLTASK_FLAG_ONCE) != 0) {
+                    if (polltask_is_queued(pq, pt))
+                        pollqueue_rem_task(pq, pt);
                     polltask_kill(pt);
+                }
                 else if (pt->state == POLLTASK_RUNNING)
                     pt->state = POLLTASK_UNQUEUED;
             }
