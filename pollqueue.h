@@ -67,12 +67,18 @@ void pollqueue_unref(struct pollqueue **const ppq);
 // has terminated so it is safe for use by any remaining polltasks (e.g. for
 // creating other tasks that need to complete before finishing.)
 //
-// Must not be called from a polltask
-void pollqueue_finish(struct pollqueue **const ppq);
+// Cannot be used from a polltask callback on this pollqueue as it would
+// have to wait for itself - returns -EDEADLK if tried.
+//
+// Returns:
+//  -ve Error. *ppq is left unchanged and is still a reference to the Q
+//      -EDEADLK  Called from the pollqueue thread.
+//   0  Pollqueue finished, *ppq = NULL
+int pollqueue_finish(struct pollqueue **const ppq);
 
 // As pollqueue_finish but with timeout
 // Returns:
-//  -ve Error
+//  -ve Error. As pollqueue_finish
 //   0  Pollqueue finished within timeout. As pollqueue_finish
 //   1  Timeout. *ppq is left unchanged is still a reference to the Q
 //      i.e. another _unref or _finish call is required to shutdown

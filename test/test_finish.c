@@ -1,5 +1,8 @@
 #include <assert.h>
+#include <errno.h>
 #include <inttypes.h>
+#include <semaphore.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 
@@ -162,6 +165,68 @@ test_finish_timeout(void)
 
 //----------------------------------------------------------------------------
 
+struct finish_in_thread_env_ss
+{
+	struct pollqueue * pq;
+	int finish_rv;
+	bool pq_null;
+	sem_t sem;
+};
+
+static void
+finish_in_thread_cb(void *v, short revents)
+{
+	struct finish_in_thread_env_ss * const te = v;
+	(void)revents;
+
+	// Should fail with -EDEADLK and leave our ref intact
+	te->finish_rv = pollqueue_finish(&te->pq);
+	te->pq_null = (te->pq == NULL);
+	// Non-waiting unref is OK in thread
+	pollqueue_unref(&te->pq);
+	sem_post(&te->sem);
+}
+
+static int
+test_finish_in_thread(void)
+{
+	struct finish_in_thread_env_ss env = {0};
+	int rv = 0;
+
+	printf("Finish in pollqueue thread\n");
+
+	env.pq = pollqueue_new();
+	if (env.pq == NULL) {
+		printf("Pollqueue create failed\n");
+		return 1;
+	}
+	sem_init(&env.sem, 0, 0);
+
+	// Ownership of our ref passes to the callback
+	if (pollqueue_callback_once(env.pq, finish_in_thread_cb, &env) != 0) {
+		printf("Callback once failed\n");
+		return 1;
+	}
+
+	while (sem_wait(&env.sem) == -1 && errno == EINTR)
+		/* loop */;
+	sem_destroy(&env.sem);
+
+	if (env.finish_rv != -EDEADLK) {
+		printf("Finish in thread returned %d, expected %d (-EDEADLK)\n", env.finish_rv, -EDEADLK);
+		rv = 1;
+	}
+	if (env.pq_null) {
+		printf("PQ NULL after failed finish\n");
+		rv = 1;
+	}
+
+	printf(rv ? "FAIL\n" : "OK\n");
+	return rv;
+}
+
+//----------------------------------------------------------------------------
+
 int
 main(void)
 {
@@ -170,6 +235,7 @@ main(void)
 	fail_count += test_create_finish();
 	fail_count += test_finish_wait();
 	fail_count += test_finish_timeout();
+	fail_count += test_finish_in_thread();
 
 	if (fail_count)
 		printf("Tests failed: %d\n", fail_count);

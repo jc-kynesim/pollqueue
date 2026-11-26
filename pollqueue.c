@@ -631,7 +631,9 @@ pollqueue_finish_timeout(struct pollqueue **const ppq, int timeout_ms)
     if (!pq)
         return 0;
 
-    assert(!am_in_thread(pq));
+    // Cannot wait for our own thread to terminate
+    if (am_in_thread(pq))
+        return -EDEADLK;
 
     ft.timed_out = false;
     ft.timeout_ms = timeout_ms;
@@ -669,13 +671,13 @@ pollqueue_finish_timeout(struct pollqueue **const ppq, int timeout_ms)
     return 0;
 }
 
-void
+int
 pollqueue_finish(struct pollqueue **const ppq)
 {
     // Whilst it is possible to write a simpler non-timeout version
     // of the finish code it is a better idea to keep the code common
     // given that performance is not important.
-    pollqueue_finish_timeout(ppq, -1);
+    return pollqueue_finish_timeout(ppq, -1);
 }
 
 //----------------------------------------------------------------------------
