@@ -273,7 +273,7 @@ test5()
 		return 1;
 	}
 	printf(rv ? "FAIL\n" : "OK\n");
-	return 0;
+	return rv;
 }
 
 
