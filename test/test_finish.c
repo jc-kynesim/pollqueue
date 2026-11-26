@@ -220,6 +220,7 @@ static void
 test5_cb(void *v, short revents)
 {
 	(void)v;
+	(void)revents; // Avoid unused warning if NDEBUG
 	assert(revents == 0);
 }
 

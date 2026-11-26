@@ -699,6 +699,7 @@ struct exit_env_ss {
 static void exit_cb(void * v, short revents)
 {
     struct exit_env_ss * ee = v;
+    (void)revents; // Avoid unused warning if NDEBUG
     assert(revents == -1);
 
     ee->fn(ee->v);
