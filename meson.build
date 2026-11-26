@@ -13,6 +13,8 @@ pollqueue_lib = library('pollqueue',
 	dependencies : pollqueue_deps,
 	install : true)
 
+install_headers('pollqueue.h')
+
 pollqueue_dep = declare_dependency(
 	link_with : pollqueue_lib,
 	dependencies : pollqueue_deps,
