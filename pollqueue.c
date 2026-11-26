@@ -12,6 +12,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 #include <sys/eventfd.h>
 
@@ -301,6 +302,7 @@ void pollqueue_add_task(struct polltask *const pt, const int timeout)
 static void *poll_thread(void *v)
 {
     struct pollqueue *const pq = v;
+    bool poll_failed = false;
 
     pthread_mutex_lock(&pq->lock);
     do {
@@ -359,17 +361,36 @@ static void *poll_thread(void *v)
             rv = poll(a, npoll + (a[npoll].fd != -1), timeout);
         } while (rv == -1 && errno == EINTR);
 
+        if (rv == -1) {
+            // There is no safe way of exiting here as users still hold
+            // refs to the Q and its tasks, so carry on round the loop without
+            // dispatching anything. This keeps task delete, finish etc.
+            // working and we recover if the error clears.
+
+            // Only log the first of a run of failures
+            if (!poll_failed)
+                request_log("Poll error: %s\n", strerror(errno));
+            poll_failed = true;
+
+            // revents are not valid and poll didn't wait so timeouts
+            // can't be assumed to have expired
+            for (i = 0; i <= npoll; ++i)
+                a[i].revents = 0;
+            timeout0 = 0;
+
+            // Avoid busy looping
+            usleep(10 * 1000);
+        }
+        else {
+            poll_failed = false;
+        }
+
         // Only do timeouts if nothing polled
         if (rv > 0)
             timeout0 = 0;
 
         if (prepost.post)
             prepost.post(prepost.v, a[npoll].revents);
-
-        if (rv == -1) {
-            request_log("Poll error: %s\n", strerror(errno));
-            goto fail_unlocked;
-        }
 
         pthread_mutex_lock(&pq->lock);
         /* Prodding in this loop is pointless and might lead to
@@ -434,7 +455,6 @@ static void *poll_thread(void *v)
             pt->state = POLLTASK_EXIT;
     }
     pthread_mutex_unlock(&pq->lock);
-fail_unlocked:
 
     {
         struct polltask *pt = pq->head;
