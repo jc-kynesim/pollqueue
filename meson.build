@@ -15,6 +15,10 @@ pollqueue_lib = library('pollqueue',
 
 install_headers('pollqueue.h')
 
+pkg = import('pkgconfig')
+pkg.generate(pollqueue_lib,
+	description : 'Simple polling dispatcher')
+
 pollqueue_dep = declare_dependency(
 	link_with : pollqueue_lib,
 	dependencies : pollqueue_deps,
