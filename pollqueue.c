@@ -68,9 +68,6 @@ struct pollqueue {
         void *v;
     } prepost;
 
-    void (* exit_fn)(void * v);
-    void * exit_v;
-
     // On thread exit do not detach - counted value allows us to cope with
     // multiple simultainious finish calls. Only poked from poll_thread so
     // no need to lock.
@@ -140,7 +137,7 @@ int pollqueue_timer_once(struct pollqueue *const pq,
 {
     struct polltask * const pt = polltask_new2(pq, -1, 0, fn, v, POLLTASK_FLAG_ONCE);
     if (pt == NULL)
-        return -EINVAL;
+        return -ENOMEM;
     pollqueue_add_task(pt, timeout_ms);
     return 0;
 }
@@ -462,7 +459,7 @@ static void *poll_thread(void *v)
         pthread_cond_destroy(&pq->cond);
         pthread_mutex_destroy(&pq->lock);
         close(pq->prod_fd);
-        if (!pq->join_req != 0)
+        if (pq->join_req == 0)
             pthread_detach(pthread_self());
         free(pq);
 
