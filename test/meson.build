@@ -10,8 +10,8 @@ foreach t : tests
     exe = executable('test_' + t,
         'test_' + t + '.c',
         dependencies : [
-            dependency('threads'),
-            dependency('pollqueue'),
+			threads_dep,
+			pollqueue_dep,
         ],
     )
     # Most tests check timings so don't run in parallel

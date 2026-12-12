@@ -6,7 +6,8 @@ project('pollqueue', 'c',
 		'default_library=static']
 )
 
-pollqueue_deps = [ dependency('threads') ]
+threads_dep = dependency('threads')
+pollqueue_deps = [ threads_dep ]
 
 pollqueue_lib = library('pollqueue',
 	'pollqueue.c',
